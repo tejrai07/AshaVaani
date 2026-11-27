@@ -1,0 +1,7 @@
+services:
+  asha-vaani:
+    build: .
+    container_name: asha-vaani
+    ports:
+      - "${PORT:-3000}:80"
+    restart: unless-stopped
