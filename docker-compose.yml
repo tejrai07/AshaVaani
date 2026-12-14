@@ -1,7 +1,45 @@
 services:
-  asha-vaani:
-    build: .
-    container_name: asha-vaani
+  postgres:
+    image: postgres:16-alpine
+    container_name: asha-vaani-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-asha}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-asha_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-asha_vaani}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-asha} -d ${POSTGRES_DB:-asha_vaani}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: asha-vaani-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-asha}:${POSTGRES_PASSWORD:-asha_local_dev}@postgres:5432/${POSTGRES_DB:-asha_vaani}
+      JWT_SECRET: ${JWT_SECRET:-asha-vaani-local-dev-secret-change-me}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: asha-vaani-frontend
+    depends_on:
+      - backend
     ports:
       - "${PORT:-3000}:80"
     restart: unless-stopped
+
+volumes:
+  postgres_data:
